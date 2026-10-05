@@ -37,9 +37,17 @@ class ManipulateImages(private val context: Context) {
       val mainImageJson = imagesArray.getJSONObject(mainImageIndex)
       val mainImage = mainImageJson.getString("image").fixFilePathFromJs()
       println("🗡️ $mainImage")
-      val mainBitmap = getBitmapFromUrl(mainImage)?.copy(Bitmap.Config.ARGB_8888, true)
+      val mainBitmap = getBitmapFromUrl(mainImage)
       mainBitmap ?: return false
-      val canvas = Canvas(mainBitmap)
+      /**
+       * The main image only sets the canvas size; every image — the main one
+       * included — is then drawn over the background in array order, as the
+       * iOS implementation does. Drawing onto the main bitmap itself instead
+       * let the background fill erase it and drew the other images over it,
+       * so a transparent overlay passed as the main image never showed up.
+       */
+      val resultBitmap = Bitmap.createBitmap(mainBitmap.width, mainBitmap.height, Bitmap.Config.ARGB_8888)
+      val canvas = Canvas(resultBitmap)
       val parentCenterX = canvas.width / 2F
       val parentCenterY = canvas.height / 2F
 
@@ -52,10 +60,14 @@ class ManipulateImages(private val context: Context) {
 
       for (i in 0 until (imagesArray.length())) {
         val obj = imagesArray.getJSONObject(i)
-        val url = obj.getString("image").fixFilePathFromJs()
-        if (mainImageIndex == i) continue
-        println("🗡️ $url")
-        val bitmap = getBitmapFromUrl(url) ?: return false
+        val isMainImage = mainImageIndex == i
+        val bitmap = if (isMainImage) {
+          mainBitmap
+        } else {
+          val url = obj.getString("image").fixFilePathFromJs()
+          println("🗡️ $url")
+          getBitmapFromUrl(url) ?: return false
+        }
         val positions = obj.optJSONObject("positions")
         var x = parentCenterX - bitmap.width / 2F
         var y = parentCenterY - bitmap.height / 2F
@@ -68,17 +80,18 @@ class ManipulateImages(private val context: Context) {
           if (y <= 0) y = 0F
         }
         canvas.drawBitmap(bitmap, x, y, null)
-        bitmap.recycle()
+        if (!isMainImage) bitmap.recycle()
       }
+      mainBitmap.recycle()
       if (file.exists()) file.delete()
       if (file.parentFile?.exists() != true) {
         if (file.parentFile?.mkdirs() != true) return false
       }
       val byteArrayOutputStream = ByteArrayOutputStream()
-      mainBitmap.compress(Bitmap.CompressFormat.PNG, 100, byteArrayOutputStream)
+      resultBitmap.compress(Bitmap.CompressFormat.PNG, 100, byteArrayOutputStream)
       val byteArray = byteArrayOutputStream.toByteArray()
       file.writeBytes(byteArray)
-      mainBitmap.recycle()
+      resultBitmap.recycle()
       true
     } catch (e: Throwable) {
       Log.e("CombineImages", null, e)
