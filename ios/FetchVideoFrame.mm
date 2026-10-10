@@ -48,12 +48,9 @@
         return NULL;
     }
 
-    // Start security-scoped access
+    // A file inside the app's own container is not security-scoped: the call
+    // answers NO there and the file is still readable, so NO is not a failure.
     BOOL hasAccess = [nsUrl startAccessingSecurityScopedResource];
-    if (!hasAccess) {
-        NSLog(@"Failed to start security-scoped access for URL: %@", url);
-        return NULL;
-    }
 
     AVURLAsset *asset = [[AVURLAsset alloc] initWithURL:nsUrl options:nil];
     AVAssetImageGenerator *generator = [[AVAssetImageGenerator alloc] initWithAsset:asset];
@@ -65,8 +62,9 @@
     CMTime cmTime = CMTimeMake(time * 1000, 1000);
     CGImageRef imgRef = [generator copyCGImageAtTime:cmTime actualTime:NULL error:&err];
     
-    // Stop security-scoped access
-    [nsUrl stopAccessingSecurityScopedResource];
+    if (hasAccess) {
+        [nsUrl stopAccessingSecurityScopedResource];
+    }
 
     if (err) {
         NSLog(@"Error generating image: %@", err.localizedFailureReason);
