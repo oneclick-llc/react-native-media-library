@@ -1,6 +1,6 @@
 {
   "name": "react-native-media-library",
-  "version": "3.2.2",
+  "version": "2.1.21-looky.1",
   "description": "E",
   "main": "src/index.tsx",
   "module": "src/index.tsx",
@@ -30,7 +30,7 @@
     "typecheck": "tsc",
     "lint": "eslint \"**/*.{js,ts,tsx}\"",
     "clean": "del-cli android/build example/android/build example/android/app/build example/ios/build lib",
-    "postinstall": "cd example && yarn install && npx pod-install && cd .."
+    "bootstrap": "cd example && yarn install && LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 npx pod-install"
   },
   "keywords": [
     "react-native",
